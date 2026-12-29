@@ -1,32 +1,85 @@
-# Explainable Credit Risk Assessment using SHAP
+# Credit Risk Assessment ML System
 
-An end-to-end machine learning web application for predicting loan default risk and explaining individual credit decisions using **SHAP (SHapley Additive exPlanations)**.
+An end-to-end, production-ready Machine Learning system that predicts whether a loan applicant represents a Low Risk or High Risk of default. Built with XGBoost, probability calibration, SHAP explainability, FastAPI, and a static frontend UI deployed on Render.
 
-## Overview
-Financial lending models often operate as black boxes, making it difficult to understand why a specific borrower is approved or flagged for default risk. This project builds an interpretable credit risk scoring pipeline—comparing a balanced **Logistic Regression** baseline against a tuned **XGBoost** classifier—paired with decision threshold optimization (`best_threshold.pkl`) and a web interface (`main.py` + `static/`) for real-time risk assessment.
+## Key Highlights
 
-## Dataset Features
-The model is trained on `credit_risk_dataset.csv`, which evaluates 11 borrower and loan attributes to predict default status (`loan_status`):
-- **Applicant Profile:** `person_age`, `person_income`, `person_home_ownership`, `person_emp_length`
-- **Loan Details:** `loan_intent`, `loan_grade`, `loan_amnt`, `loan_int_rate`, `loan_percent_income`
-- **Credit Bureau History:** `cb_person_default_on_file`, `cb_person_cred_hist_length`
+• Imbalanced Data Handling: Uses class weighting (scale_pos_weight) and stratified 5-fold cross-validation to prevent majority-class bias.
+• Hyperparameter Tuning: Optimizes XGBoost parameters via RandomizedSearchCV over 150 iterations.
+• Probability Calibration: Applies sigmoid calibration (CalibratedClassifierCV) so predicted probabilities accurately reflect real-world default risk.
+• Threshold Optimization: Selects the optimal classification cutoff (~0.69) by maximizing the F1 score rather than relying on the default 0.50 threshold.
+• Model Explainability (SHAP): Provides global feature importance (Summary Plot) and local applicant-level explanations (Waterfall Plot).
+• Full-Stack Deployment: Wraps the trained pipeline in a FastAPI backend using lifespan model loading, serves a static HTML/CSS/JS frontend, and deploys to Render.
 
-## Machine Learning Pipeline (`Credit_Risk.ipynb`)
-1. **Exploratory Data Analysis & Validation:** Analyzed feature distributions, default rates, and handled data anomalies and outliers.
-2. **Preprocessing Pipelines:** Built automated `ColumnTransformer` pipelines using median imputation and `StandardScaler` for numerical features alongside constant-value imputation and `OneHotEncoder` for categorical variables.
-3. **Class Imbalance & Validation:** Applied class weighting (`class_weight="balanced"` / `scale_pos_weight`) and **Stratified Cross-Validation** to evaluate models reliably.
-4. **Model Training & Threshold Tuning:** Benchmarked Logistic Regression against hyperparameter-tuned **XGBoost**, then calibrated the probability cutoff (`best_threshold.pkl`) to optimize precision-recall trade-offs.
-5. **SHAP Explainability:** Used SHAP values to surface both global feature importance and per-applicant risk drivers.
+## Project Workflow (Step-by-Step)
+
+1. Data Loading & EDA: Loads the 32,581-row credit risk dataset from Hugging Face and inspects data types, missing values, target imbalance, outliers, and feature correlations.
+2. Data Validation & Cleaning: Removes duplicate records, filters unrealistic ages (< 18 or > 100), removes invalid employment lengths (> age or > 60), and validates positive income/loan amounts.
+3. Preprocessing Pipelines: Uses ColumnTransformer and Pipeline to prevent data leakage—applying median imputation and standard scaling to numeric features for the baseline Logistic Regression model, and median/constant imputation with one-hot encoding for XGBoost.
+4. Model Training & Cross-Validation: Evaluates a balanced Logistic Regression baseline against a class-weighted XGBoost classifier using 5-fold StratifiedKFold cross-validation.
+5. Hyperparameter Tuning: Tunes n_estimators, max_depth, learning_rate, subsample, colsample_bytree, min_child_weight, and gamma using RandomizedSearchCV.
+6. Probability Calibration & Threshold Tuning: Calibrates the tuned XGBoost estimator with CalibratedClassifierCV(method="sigmoid", cv=5) and computes the optimal decision threshold from the Precision-Recall curve.
+7. SHAP Interpretability & Error Analysis: Generates global and local SHAP plots to inspect feature contributions and reviews False Positives and False Negatives.
+8. Model Serialization: Exports the calibrated pipeline (credit_risk_model.pkl) and optimal threshold (best_threshold.pkl) via joblib.
+9. FastAPI Backend & Frontend UI: Builds a /predict endpoint with Pydantic input validation (LoanApplication) and mounts static HTML, CSS, and JS files to serve the web interface.
 
 ## Project Structure
-```text
-Credit_RiskAssesment/
-├── Credit_Risk.ipynb          # Full EDA, preprocessing, model benchmarking & SHAP analysis
-├── credit_risk_dataset.csv    # Loan applicant dataset
-├── credit_risk_model.pkl      # Serialized best-performing classification model
-├── best_threshold.pkl         # Optimized classification probability threshold
-├── main.py                    # Backend web server and prediction API
-├── static/                    # Frontend HTML/CSS/JS assets
-├── requirements.txt           # Python dependencies
-├── runtime.txt                # Python runtime version
-└── render.yaml                # Render cloud deployment configuration
+
+## Step-by-Step Setup & Local Execution
+
+
+### Step 1: Clone the Repository
+
+```bash
+git clone  https://github.com/asthavanchoco/Credit_RiskAssesment.git
+cd Credit-Risk-Assesment-using-SHAP
+```
+
+### Step 2: Create and Activate a Virtual Environment
+
+• Windows
+```bash
+python -m venv venv
+.\venv\Scripts\activate
+```
+• macOS / Linux
+```bash
+python3 -m venv venv
+source venv/bin/activate
+```
+
+### Step 3: Install Dependencies
+
+```bash
+pip install -r requirements.txt
+```
+
+### Step 4: Run the FastAPI Server
+
+Start the local development server using Uvicorn:
+```bash
+uvicorn main:app --reload
+```
+
+### Step 5: Test the Application
+
+• Web UI: Open http://127.0.0.1:8000 in your browser to fill out an applicant profile and assess credit risk.
+• Interactive API Docs: Open http://127.0.0 to test the POST /predict endpoint directly via Swagger UI.
+
+## Deployment on Render (Step-by-Step)
+
+1. Push your project files (including .pkl artifacts, requirements.txt, runtime.txt, and render.yaml) to a GitHub repository.
+2. Log in to Render and create a New Web Service connected to your repository.
+3. Set the Python version environment variable (PYTHON_VERSION = 3.12.4) if needed to match your local environment.
+4. Set the start command to:
+```bash
+uvicorn main:app --host 0.0.0.0 --port $PORT
+```
+5. Click Deploy Web Service and wait for the build to go live.
+
+## Tech Stack
+
+• Machine Learning & Data: Python, NumPy, Pandas, Scikit-Learn, XGBoost, SciPy, Joblib
+• Explainability & Visualization: SHAP, Matplotlib, Seaborn
+• Backend & API: FastAPI, Uvicorn, Pydantic
+• Frontend & Hosting: HTML5, CSS3, JavaScript, Render
